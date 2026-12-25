@@ -23,6 +23,17 @@ type Settings struct {
 	// Namespaces are the namespaces last chosen per context ID. A context
 	// without an entry shows all namespaces.
 	Namespaces map[string][]string `json:"namespaces,omitempty"`
+	// Logs holds the Logs tab's options. Nil means the defaults.
+	Logs *Logs `json:"logs,omitempty"`
+}
+
+// Logs are the Logs tab's options, remembered app-wide. All fields are saved
+// together.
+type Logs struct {
+	TailLines  int64 `json:"tailLines"` // per container; 0 = all
+	Timestamps bool  `json:"timestamps"`
+	Wrap       bool  `json:"wrap"`
+	StoreMB    int   `json:"storeMB"` // size cap of a stream's received lines
 }
 
 func (s Settings) clone() Settings {
@@ -34,6 +45,10 @@ func (s Settings) clone() Settings {
 			ns[id] = slices.Clone(list)
 		}
 		s.Namespaces = ns
+	}
+	if s.Logs != nil {
+		l := *s.Logs
+		s.Logs = &l
 	}
 	return s
 }
