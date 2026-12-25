@@ -34,13 +34,15 @@ func main() {
 	}
 
 	clusters := app.NewClusterService(st)
+	res := app.NewResourceService(clusters)
 	a := application.New(application.Options{
 		Name:        "KubeRoot",
 		Description: "Open-source cross-platform Kubernetes desktop client",
 		Services: []application.Service{
 			application.NewService(&app.SystemService{}),
 			application.NewService(clusters),
-			application.NewService(app.NewResourceService(clusters)), // after clusters: needs its manager
+			application.NewService(res),                              // after clusters: needs its manager
+			application.NewService(app.NewLogService(clusters, res)), // after resources: needs its informers
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
