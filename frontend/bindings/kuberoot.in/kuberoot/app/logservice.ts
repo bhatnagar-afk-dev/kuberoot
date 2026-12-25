@@ -19,6 +19,9 @@ import * as logs$0 from "../internal/logs/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as resources$0 from "../internal/resources/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as settings$0 from "../internal/settings/models.js";
 
 /**
  * Containers lists a target's containers and, for a workload or Service,
@@ -34,6 +37,21 @@ export function Containers(ref: resources$0.ObjectRef): $CancellablePromise<logs
  */
 export function Lines(streamID: string, view: logs$0.View, fromSeq: number, count: number): $CancellablePromise<logs$0.Page> {
     return $Call.ByID(1666384191, streamID, view, fromSeq, count);
+}
+
+/**
+ * SaveSettings remembers the Logs tab's options. The size cap applies to
+ * streams started afterwards.
+ */
+export function SaveSettings(l: settings$0.Logs): $CancellablePromise<void> {
+    return $Call.ByID(2832055788, l);
+}
+
+/**
+ * Settings returns the Logs tab's options, remembered app-wide.
+ */
+export function Settings(): $CancellablePromise<settings$0.Logs> {
+    return $Call.ByID(707825449);
 }
 
 /**

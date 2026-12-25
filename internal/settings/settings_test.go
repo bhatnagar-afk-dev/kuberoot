@@ -112,3 +112,27 @@ func TestNamespacesRoundTripAndCopy(t *testing.T) {
 		t.Errorf("reopened namespaces = %v", ns)
 	}
 }
+
+func TestLogsRoundTripAndCopy(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	st, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Get().Logs != nil {
+		t.Fatal("logs set in empty settings")
+	}
+	want := Logs{TailLines: 0, Timestamps: true, Wrap: false, StoreMB: 250}
+	if err := st.Update(func(s *Settings) { l := want; s.Logs = &l }); err != nil {
+		t.Fatal(err)
+	}
+	got := st.Get()
+	got.Logs.StoreMB = 1 // a copy
+	again, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *st.Get().Logs != want || *again.Get().Logs != want {
+		t.Fatalf("logs = %+v, reopened %+v", *st.Get().Logs, *again.Get().Logs)
+	}
+}

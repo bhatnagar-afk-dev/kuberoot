@@ -1,23 +1,35 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { CodeEditorProps } from '../types';
   import type { Editor } from './setup';
 
-  let { value, language, readOnly, onChange }: CodeEditorProps = $props();
+  let { value, language, readOnly, onChange, onLogView }: CodeEditorProps = $props();
 
   let host: HTMLDivElement;
   let editor: Editor | undefined = $state();
 
   onMount(() => {
     let destroyed = false;
-    // Loaded on first use, so CodeMirror isn't in the startup bundle.
-    void import('./setup').then(({ createEditor }) => {
-      if (destroyed) return;
-      editor = createEditor(host, { value, language, readOnly, onChange: (v) => onChange?.(v) });
-    });
+    let destroy: (() => void) | undefined;
+    // Loaded on first use, so CodeMirror isn't in the startup bundle. A log
+    // view is driven through its handle; its language never changes.
+    if (untrack(() => language) === 'log') {
+      void import('./logview').then(({ createLogView }) => {
+        if (destroyed) return;
+        const view = createLogView(host);
+        destroy = () => view.destroy();
+        onLogView?.(view);
+      });
+    } else {
+      void import('./setup').then(({ createEditor }) => {
+        if (destroyed) return;
+        editor = createEditor(host, { value, language, readOnly, onChange: (v) => onChange?.(v) });
+        destroy = () => editor?.destroy();
+      });
+    }
     return () => {
       destroyed = true;
-      editor?.destroy();
+      destroy?.();
     };
   });
 

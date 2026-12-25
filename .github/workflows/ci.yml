@@ -49,6 +49,7 @@ jobs:
       test-command: go test -race -coverprofile=coverage.out ./...
       post-commands: |
         npm run check --prefix frontend
+        npm test --prefix frontend
         wails3 generate bindings -clean=true -ts -i
         git diff --exit-code -- frontend/bindings || {
           echo "::error::frontend/bindings is stale. Run 'wails3 generate bindings -ts -i' and commit."

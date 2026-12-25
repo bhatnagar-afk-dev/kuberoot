@@ -1,8 +1,10 @@
 <script lang="ts" module>
-  type Tab = 'describe' | 'yaml' | 'events' | 'pods';
+  type Tab = 'describe' | 'yaml' | 'events' | 'pods' | 'logs';
 
   // Kept for the app session, so moving between objects stays on one tab.
   let tab: Tab = $state('describe');
+  // Whether the panel covers the table (logs need width); kept like tab.
+  let maximized = $state(false);
 
   const WIDTH_KEY = 'kuberoot.detailWidth';
   const MIN_WIDTH = 320;
@@ -24,6 +26,7 @@
   import EventsTab from './detail/EventsTab.svelte';
   import PodsTab from './detail/PodsTab.svelte';
   import YamlTab from './detail/YamlTab.svelte';
+  import LogsTab from '../logs/LogsTab.svelte';
   import { PodsView, ViewPhase, podsType, selectsPods, type ObjectRef, type ResourceType, type Row } from './resources.svelte';
 
   let {
@@ -48,12 +51,19 @@
     { id: 'yaml', label: 'YAML' },
     { id: 'events', label: 'Events' },
     { id: 'pods', label: 'Pods' },
+    { id: 'logs', label: 'Logs' },
   ];
 
   function tabsOf(t: ResourceType) {
     // Nothing records events about an event, so an Event has no Events tab.
     const isEvent = t.resource === 'events' && (t.group === '' || t.group === 'events.k8s.io');
-    return allTabs.filter((x) => (x.id !== 'events' || !isEvent) && (x.id !== 'pods' || selectsPods(t)));
+    const isPod = t.group === '' && t.resource === 'pods';
+    return allTabs.filter(
+      (x) =>
+        (x.id !== 'events' || !isEvent) &&
+        (x.id !== 'pods' || selectsPods(t)) &&
+        (x.id !== 'logs' || isPod || selectsPods(t)),
+    );
   }
 
   function refOf(t: ResourceType, o: Row): ObjectRef {
@@ -128,6 +138,16 @@
     });
   });
 
+  // Esc restores a maximized panel before it closes it (ResourceTable skips
+  // handled events). Capture runs first; open menus inside keep their Esc.
+  function onkeydowncapture(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || !maximized) return;
+    if ((e.target as HTMLElement | null)?.closest('[role="dialog"], [aria-multiselectable]')) return;
+    if (document.querySelector('.panel [aria-expanded="true"]')) return;
+    e.preventDefault();
+    maximized = false;
+  }
+
   let width = $state(savedWidth());
   let panel: HTMLElement;
 
@@ -154,9 +174,18 @@
   }
 </script>
 
-<aside class="panel" style:width="{width}px" bind:this={panel} aria-label="{shownType.kind} {shownObject.name}">
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="resize" onpointerdown={startResize} title="Drag to resize"></div>
+<svelte:window {onkeydowncapture} />
+
+<aside
+  class={['panel', { max: maximized }]}
+  style:width={maximized ? undefined : `${width}px`}
+  bind:this={panel}
+  aria-label="{shownType.kind} {shownObject.name}"
+>
+  {#if !maximized}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="resize" onpointerdown={startResize} title="Drag to resize"></div>
+  {/if}
   {#if pod}
     <button class="back" onclick={() => (pod = undefined)} title="Back to {type.kind.toLowerCase()} {object.name}">
       ‹ {type.kind} {object.name}
@@ -168,6 +197,13 @@
       <h3 title={shownObject.name}>{shownObject.name}</h3>
       {#if shownObject.namespace}<span class="ns" title="Namespace">{shownObject.namespace}</span>{/if}
     </div>
+    <button
+      class="close"
+      onclick={() => (maximized = !maximized)}
+      title={maximized ? 'Restore (Esc)' : 'Maximize'}
+      aria-label={maximized ? 'Restore panel' : 'Maximize panel'}
+      aria-pressed={maximized}>⤢</button
+    >
     <button class="close" onclick={onclose} title="Close (Esc)" aria-label="Close details">✕</button>
   </header>
   <div class="tabs" role="tablist">
@@ -191,6 +227,8 @@
         <YamlTab ref={shownRef} resourceVersion={shownObject.resourceVersion} {live} />
       {:else if shown === 'events'}
         <EventsTab ref={shownRef} resourceVersion={shownObject.resourceVersion} {live} />
+      {:else if shown === 'logs'}
+        <LogsTab ref={shownRef} resourceVersion={shownObject.resourceVersion} {live} />
       {:else if podsView}
         <PodsTab view={podsView} onopen={(r) => (pod = r)} />
       {/if}
@@ -209,6 +247,13 @@
     min-height: 0;
     border-left: 1px solid var(--border);
     background: var(--surface);
+  }
+  .panel.max {
+    position: absolute;
+    inset: 0;
+    max-width: none;
+    z-index: 3;
+    border-left: 0;
   }
   .resize {
     position: absolute;

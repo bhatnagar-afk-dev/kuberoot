@@ -3,7 +3,9 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -13,7 +15,14 @@ import (
 	"kuberoot.in/kuberoot/internal/logs/stream"
 	"kuberoot.in/kuberoot/internal/resources"
 	"kuberoot.in/kuberoot/internal/resources/workload"
+	"kuberoot.in/kuberoot/internal/settings"
 )
+
+// storeSizes are the size caps, in MB, a stream's received lines can have.
+var storeSizes = []int{25, 50, 100, 250}
+
+// defaultLogSettings are the Logs tab's options until the user changes them.
+var defaultLogSettings = settings.Logs{TailLines: 1000, Wrap: true, StoreMB: 100}
 
 // Events emitted to the UI for log streams.
 const (
@@ -76,7 +85,7 @@ func (s *LogService) start() {
 			if s.root == nil {
 				return nil, errLogsUnavailable
 			}
-			return s.root.Open(store.Options{})
+			return s.root.Open(store.Options{MaxBytes: int64(s.Settings().StoreMB) << 20})
 		},
 	}, func(string) logs.Sink { return logSink{s.emit} }, stream.Options{})
 }
@@ -114,6 +123,31 @@ func (s *LogService) Stop(streamID string) {
 // on, or, with a negative count, up to -count lines ending at fromSeq.
 func (s *LogService) Lines(streamID string, view logs.View, fromSeq uint64, count int) (logs.Page, error) {
 	return s.streams.Lines(streamID, view, fromSeq, count)
+}
+
+// Settings returns the Logs tab's options, remembered app-wide.
+func (s *LogService) Settings() settings.Logs {
+	if s.clusters.settings == nil {
+		return defaultLogSettings
+	}
+	if l := s.clusters.settings.Get().Logs; l != nil {
+		return *l
+	}
+	return defaultLogSettings
+}
+
+// SaveSettings remembers the Logs tab's options. The size cap applies to
+// streams started afterwards.
+func (s *LogService) SaveSettings(l settings.Logs) error {
+	switch {
+	case l.TailLines < 0:
+		return errors.New("tail lines must not be negative")
+	case !slices.Contains(storeSizes, l.StoreMB):
+		return fmt.Errorf("size cap must be one of %v MB", storeSizes)
+	case s.clusters.settings == nil:
+		return errors.New("settings are not available")
+	}
+	return s.clusters.settings.Update(func(c *settings.Settings) { c.Logs = &l })
 }
 
 // logSink forwards a stream's output to the UI as events.

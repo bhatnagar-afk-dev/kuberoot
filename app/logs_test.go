@@ -9,6 +9,7 @@ import (
 	"kuberoot.in/kuberoot/internal/cluster"
 	"kuberoot.in/kuberoot/internal/logs"
 	"kuberoot.in/kuberoot/internal/resources"
+	"kuberoot.in/kuberoot/internal/settings"
 )
 
 func newTestLogService(t *testing.T) (*LogService, string) {
@@ -78,5 +79,27 @@ func TestLogSink(t *testing.T) {
 	sink.Lines(logs.Batch{StreamID: "l1", Total: 3})
 	if len(got) != 2 || got[0].name != EventLogStatus || got[1].name != EventLogLines || got[1].data.(logs.Batch).Total != 3 {
 		t.Fatalf("events = %+v", got)
+	}
+}
+
+func TestLogSettings(t *testing.T) {
+	s, _ := newTestLogService(t)
+	if got := s.Settings(); got != defaultLogSettings {
+		t.Fatalf("defaults = %+v", got)
+	}
+	want := settings.Logs{TailLines: 0, Timestamps: true, Wrap: false, StoreMB: 250}
+	if err := s.SaveSettings(want); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Settings(); got != want {
+		t.Fatalf("saved = %+v", got)
+	}
+	for _, bad := range []settings.Logs{{TailLines: -1, StoreMB: 100}, {StoreMB: 7}} {
+		if err := s.SaveSettings(bad); err == nil {
+			t.Errorf("saved %+v", bad)
+		}
+	}
+	if got := s.Settings(); got != want {
+		t.Errorf("after bad saves = %+v", got)
 	}
 }
