@@ -117,6 +117,7 @@
 
 <style>
   .table {
+    position: relative;
     display: flex;
     flex: 1;
     min-width: 0;
