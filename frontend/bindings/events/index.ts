@@ -19,6 +19,16 @@ export const ClustersChanged = "clusters:changed";
 export const ClustersStatus = "clusters:status";
 
 /**
+ * Name of the custom event "logs:lines".
+ */
+export const LogsLines = "logs:lines";
+
+/**
+ * Name of the custom event "logs:status".
+ */
+export const LogsStatus = "logs:status";
+
+/**
  * Name of the custom event "resources:navstale".
  */
 export const ResourcesNavstale = "resources:navstale";
